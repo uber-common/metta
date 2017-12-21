@@ -2,27 +2,35 @@
 #additions author Russ Nolen - Riot Games
 
 # adversarial simulation engine
+import ConfigParser
 import datetime
+import json
+import logging
+import os
+import pprint
+import requests
 import subprocess
+import sys
 import time
 import yaml
-import os
-import logging
-import pprint
-import sys
-import requests
-import ConfigParser
+
 from argparse import ArgumentParser
-
+from reporting.log_to_file import *
 from random import randint
+from workers.vagranttasks import *
+from workers.config import *
 
-#slack hook URL
-hook = ""
 
+
+config = BaseConfig()
+
+
+#vagrant variables that get populated below
 windows = " "
 osx = " "
 linux = " "
 
+#banners for metta
 banner = '''
    _____          __    __          
   /     \   _____/  |__/  |______   
@@ -33,7 +41,6 @@ banner = '''
 '''
 
 banner2 = '''
-
  __   __  _______  _______  _______  _______ 
 |  |_|  ||       ||       ||       ||   _   |
 |       ||    ___||_     _||_     _||  |_|  |
@@ -41,30 +48,18 @@ banner2 = '''
 |       ||    ___|  |   |    |   |  |       |
 | ||_|| ||   |___   |   |    |   |  |   _   |
 |_|   |_||_______|  |___|    |___|  |__| |__|
-
 '''
-#logging = True
 
-from workers.vagranttasks import *
-from reporting.log_to_file import *
-
-#not using this..but u can
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-                    )
-logger = logging.getLogger(__name__)
-
+#module to post to slack if you set the webhook in config.ini
 def post_to_slack(hook,json):
     try:
-        r = requests.post(hook, json=json)
+        r = requests.post(config.slack_endpoint, json=json)
     except Exception as e:
         print e
 
 def run_scenario(ioc_filename):
     try:
         print("### Running the Scenario ###")
-        #print ioc_filename
         raw_iocs = yaml.load_all(open(ioc_filename,'r').read())
 
         timenow = datetime.datetime.utcnow()
@@ -110,7 +105,7 @@ def run_uuid(ioc_filename):
                 purple_actions.append(raw_ioc.get('meta').get('purple_actions').get(x))
 
             if rule_os == "windows":
-                print "OS matched windows...sending to the windows vagrant"
+                print "OS matched Windows...sending to the windows vagrant"
                 for action in purple_actions:
                     print("Running: {}".format(action))
                     timenow = datetime.datetime.utcnow()
@@ -118,14 +113,16 @@ def run_uuid(ioc_filename):
                     hourminsec = timenow.strftime('%H:%M:%S')
                     time_to_log = date+" "+hourminsec
                     try:
-                        vagrant = runcmd_nodb_win.delay(action, rule_name, rule_uuid, windows)
+                        vagrant = runcmd_win.delay(action, rule_name, rule_uuid, windows)
+                        data = json.dumps({'time' : time_to_log, 'rule_name' : rule_name, 'action' : action, 'mitre_attack_phase' : mitre_phase, 'mitre_attack_technique' : mitre_tech, 'host' : windows})
+                        logging.info(data)
                         write_row(time_to_log, rule_name, action, mitre_phase, mitre_tech, windows)
-                        #if you want to post to slack uncomment this and set the slack hook above
 
-                        #json = {'text': "Automated Purple Team --> Simulation: {} | Action: {}  | Host: {} | Execution Time: {} UTC".format(rule_name,action,windows,datetime.datetime.utcnow())}
-                        #post_to_slack(hook,json)
-                        time.sleep(randint(2,30))
-                    
+                        if config.slack_enabled == 'true':
+                            json = {'text': "Automated Purple Team --> Simulation: {} | Action: {}  | Host: {} | Execution Time: {} UTC".format(rule_name,action,windows,datetime.datetime.utcnow())}
+                            post_to_slack(json)
+                        
+                        time.sleep(randint(2,30))    
                     except Exception as e:
                         print(e)
 
@@ -138,14 +135,16 @@ def run_uuid(ioc_filename):
                     hourminsec = timenow.strftime('%H:%M:%S')
                     time_to_log = date+" "+hourminsec
                     try:
-                        vagrant = runcmd_nodb_osx.delay(action, rule_name, rule_uuid, osx)
+                        vagrant = runcmd_osx.delay(action, rule_name, rule_uuid, osx)
+                        data = json.dumps({'time' : time_to_log, 'rule_name' : rule_name, 'action' : action, 'mitre_attack_phase' : mitre_phase, 'mitre_attack_technique' : mitre_tech, 'host' : osx})
+                        logging.info(data)
                         write_row(time_to_log, rule_name, action, mitre_phase, mitre_tech, osx)
-                        #if you want to post to slack uncomment this and set the slack hook above
 
-                        #json = {'text': "Automated Purple Team --> Simulation: {} | Action: {}  | Host: {} | Execution Time: {} UTC".format(rule_name,action,osx,datetime.datetime.utcnow())}
-                        #post_to_slack(hook,json)
+                        if config.slack_enabled == 'true':
+                            json = {'text': "Automated Purple Team --> Simulation: {} | Action: {}  | Host: {} | Execution Time: {} UTC".format(rule_name,action,osx,datetime.datetime.utcnow())}
+                            post_to_slack(json)
+
                         time.sleep(randint(2,30))
-                        
                     except Exception as e:
                         print(e)
 
@@ -158,29 +157,28 @@ def run_uuid(ioc_filename):
                     hourminsec = timenow.strftime('%H:%M:%S')
                     time_to_log = date+" "+hourminsec
                     try:
-                        vagrant = runcmd_nodb_linux.delay(action, rule_name, rule_uuid, linux)
+                        vagrant = runcmd_linux.delay(action, rule_name, rule_uuid, linux)
+                        data = json.dumps({'time' : time_to_log, 'rule_name' : rule_name, 'action' : action, 'mitre_attack_phase' : mitre_phase, 'mitre_attack_technique' : mitre_tech, 'host' : linux})
+                        logging.info(data)
                         write_row(time_to_log, rule_name, action, mitre_phase, mitre_tech, linux)
-                        #if you want to post to slack uncomment this and set the slack hook above
 
-                        #json = {'text': "Automated Purple Team --> Simulation: {} | Action: {}  | Host: {} | Execution Time: {} UTC".format(rule_name,action,osx,datetime.datetime.utcnow())}
-                        #post_to_slack(hook,json)
+                        if config.slack_enabled == 'true':
+                            json = {'text': "Automated Purple Team --> Simulation: {} | Action: {}  | Host: {} | Execution Time: {} UTC".format(rule_name,action,osx,datetime.datetime.utcnow())}
+                            post_to_slack(json)
+
                         time.sleep(randint(2,30))
-                        
                     except Exception as e:
                         print(e)
-
             else:
                 print "I received an unknown OS"
     except KeyboardInterrupt:
         print("CTRL-C received, exiting...")
-
     except Exception, e:
         print e
 
-
 def parse_yaml(ioc_filename):
     print banner2
-    print("YAML FILE: {}".format(ioc_filename))
+    print "YAML FILE: {}".format(ioc_filename)
     try:
         raw_iocs = yaml.load_all(open(ioc_filename,'r').read())
         start_log("Adversarial Simulation", "1.0")
@@ -207,25 +205,36 @@ def main():
     parser = ArgumentParser(description="adversarial-simulation ")
     parser.add_argument("-f", "--simfile", action="store", default=None, required=True,dest="simfile", help="Path to simulation file you want to run")
     args = parser.parse_args()
-    config = ConfigParser.RawConfigParser()
-
-    try:
-        config.read('config.ini')
-    except Exception as e:
-        print e
-        sys.exit(0)
-
     global windows
-    windows = config.get('vms','windows')
+    windows = config.windows_vm
     
     global osx
-    osx = config.get('vms', 'osx')
+    osx = config.osx_vm
     
     global linux
-    linux = config.get('vms','linux')
-    
+    linux = config.nix_vm
+
+    global console_output
+    console_log_output = config.get('console_log_output','enabled')
+
+    #logging function to log json to a file
+    logging.basicConfig(level=logging.DEBUG, format='%(message)s',filename='simulation.log', filemode='w')
+
+    if console_log_output == 'True' or console_log_output == 'true':
+        #logging function to give info to the console
+        console = logging.StreamHandler()
+        console.setLevel(logging.INFO)
+        # set a format which is simpler for console use
+        formatter = logging.Formatter('%(levelname)-4s : %(message)s')
+        # tell the handler to use this format
+        console.setFormatter(formatter)
+        # add the handler to the root logger
+        logging.getLogger('').addHandler(console)
+    else:
+        ''
 
     parse_yaml(args.simfile)
+    
 
 if __name__=='__main__':
     main()

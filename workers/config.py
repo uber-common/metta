@@ -13,6 +13,12 @@ class BaseConfig(object):
         self.redis = config.get('configuration','redis')
         self.redisbackend = 'redis://%s/0' % self.redis
         self.redisbroker = 'redis://%s/1' % self.redis
+        self.windows_vm = config.get('vms','windows')
+        self.osx_vm = config.get('vms','osx')
+        self.nix_vm = config.get('vms','linux')
+        self.slack_enabled = config.get('reporting', 'slack_enabled')
+        self.slack_endpoint = config.get('reporting', 'slack')
+        self.db_enabled = config.get('db', 'enabled')
         os.environ['VAGRANT_CWD'] = config.get('configuration', 'vagrantlocation')
         os.environ['aws_region'] = config.get('aws ','aws_region')
         os.environ['aws_keypair'] = config.get ('aws','aws_keypair')
