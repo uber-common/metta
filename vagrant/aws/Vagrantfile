@@ -14,20 +14,19 @@ Vagrant.configure("2") do |config|
     aws.access_key_id = aws_credentials['default']['aws_access_key_id']
     aws.session_token = aws_credentials['default']['aws_session_token']
     aws.secret_access_key = aws_credentials['default']['aws_secret_access_key']
-
-    aws.region = 'us-west-2'
-
-    aws.keypair_name = "my-keyfilename" # << FIXME
-    aws.ami = "ami-6115e519" # Microsoft Windows Server 2008 Base Micro us-west-2
-    aws.instance_type = "t1.micro"
+    aws.region = ENV['aws_region']
+    aws.keypair_name = ENV['aws_keypair']
+    aws.ami = ENV['aws_ami'] 
+    aws.instance_type = ENV['instance_type'] 
     aws.terminate_on_shutdown = true
-    aws.security_groups = "sg-12345" # << FIXME
-    aws.subnet_id = "subnet-12345" # << FIXME
+    aws.security_groups = ENV['aws_security_group']
+    aws.subnet_id = ENV['aws_subnet_id']
     aws.associate_public_ip = true
-
-    # aws.spot_instance = true
-    # aws.spot_max_price = 0.0155
-    # aws.spot_valid_until = DateTime.now + (3.0/24)
+    if ENV['spot_instance'] == 'true'
+      aws.spot_instance = true
+      aws.spot_valid_until = DateTime.now + (3.0/24)
+      aws.spot_max_price = ENV['aws_spot_max_price']
+    end
     aws.tags = {
       'Name' => 'vagrant-test'
     }
@@ -36,8 +35,7 @@ Vagrant.configure("2") do |config|
 
     override.vm.communicator = "winrm"
     override.winrm.username = "Administrator"
-    override.winrm.password = “<insert password here>“
-
+    override.winrm.password = ENV['vagrant_winrm_password']
 
     override.vm.synced_folder ".", "/vagrant", disabled: true
   end

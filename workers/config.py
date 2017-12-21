@@ -14,3 +14,12 @@ class BaseConfig(object):
         self.redisbackend = 'redis://%s/0' % self.redis
         self.redisbroker = 'redis://%s/1' % self.redis
         os.environ['VAGRANT_CWD'] = config.get('configuration', 'vagrantlocation')
+        os.environ['aws_region'] = config.get('aws ','aws_region')
+        os.environ['aws_keypair'] = config.get ('aws','aws_keypair')
+        os.environ['aws_ami'] = config.get('aws','aws_ami')
+        os.environ['instance_type'] = config.get('aws','instance_type')
+        os.environ['aws_security_group'] = config.get('aws','aws_security_group')
+        os.environ['aws_subnet_id'] = config.get('aws','aws_subnet_id')
+        os.environ['vagrant_winrm_password'] = config.get('vagrant','winrm_password')
+        os.enviorn['spot_instance'] = config.get('aws','spot_instance')
+        os.enviorn['aws_spot_max_price'] = config.get('aws', 'spot_max_price')
